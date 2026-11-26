@@ -13,6 +13,24 @@ from rich.table import Table
 
 console = Console()
 MEDIA_EXTS = {".mp4", ".mp3", ".m4a", ".opus", ".webm", ".mkv"}
+RECENT_FILE = Path.home() / ".config" / "yt-sync" / "workspaces.json"
+
+
+def load_recent_workspaces() -> list[str]:
+    if not RECENT_FILE.exists():
+        return []
+    try:
+        data = json.loads(RECENT_FILE.read_text(encoding="utf-8"))
+        return [p for p in data if Path(p).is_dir()]
+    except Exception:
+        return []
+
+
+def save_recent_workspace(media_dir: Path) -> None:
+    RECENT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    recent = [p for p in load_recent_workspaces() if p != str(media_dir)]
+    recent.insert(0, str(media_dir))
+    RECENT_FILE.write_text(json.dumps(recent[:10], indent=2) + "\n", encoding="utf-8")
 
 
 def norm(text: str) -> str:
@@ -116,11 +134,24 @@ def download_tracks(media_dir: Path, mp4: bool = False) -> None:
 
 
 def open_workspace() -> tuple[str, Path] | None:
-    loc = questionary.path(
-        "Workspace folder:",
-        default="/run/media/unreal/TUF_Data/media/new/Dj_NoViN",
-        only_directories=True,
-    ).ask()
+    recent = load_recent_workspaces()
+    loc: str | None = None
+
+    if recent:
+        choice = questionary.select(
+            "Select workspace:",
+            choices=[*recent, "Browse another folder..."],
+        ).ask()
+        if not choice:
+            return None
+        if choice != "Browse another folder...":
+            loc = choice
+
+    if not loc:
+        loc = questionary.path(
+            "Workspace folder:",
+            only_directories=True,
+        ).ask()
     if not loc:
         return None
 
@@ -136,6 +167,7 @@ def open_workspace() -> tuple[str, Path] | None:
         console.print("[red]Invalid config.json: missing channel_url[/red]\n")
         return None
 
+    save_recent_workspace(media_dir)
     console.print(f"[green]Opened workspace:[/green] {media_dir} ({channel_url})\n")
     return channel_url, media_dir
 
@@ -161,6 +193,7 @@ def new_workspace() -> tuple[str, Path] | None:
         json.dumps({"channel_url": channel_url}, indent=2) + "\n",
         encoding="utf-8",
     )
+    save_recent_workspace(media_dir)
     console.print(f"[green]Created workspace:[/green] {media_dir} ({channel_url})\n")
     return channel_url, media_dir
 
