@@ -125,9 +125,16 @@ def download_tracks(media_dir: Path, mp4: bool = False) -> None:
         "-o", str(media_dir / "%(title)s.%(ext)s"),
     ]
     if mp4:
-        cmd += ["-f", "bestvideo+bestaudio/best", "--merge-output-format", "mp4"]
+        cmd += ["-f", "bestvideo+bestaudio/best", "--merge-output-format", "mp4", "--embed-metadata"]
     else:
-        cmd += ["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0"]
+        cmd += [
+            "-f", "bestaudio/best",
+            "-x",
+            "--audio-format", "mp3",
+            "--audio-quality", "0",
+            "--embed-metadata",
+            "--embed-thumbnail",
+        ]
 
     subprocess.run(cmd, check=True)
     console.print("[bold green]Download complete![/bold green]\n")
